@@ -1,37 +1,29 @@
 # ضَريبك AI — DHARIBAK AI
 
-واجهة أولية باستخدام Next.js وReact وTypeScript.
+Next.js 14 / React 18 / TypeScript starter with Arabic-English interface and Google sign-in scaffold using Supabase Auth.
 
-## التشغيل
-1. ثبّت Node.js LTS.
-2. افتح مجلد المشروع في VS Code أو Terminal.
-3. نفّذ:
-   ```bash
-   npm install
-   npm run dev
-   ```
-4. افتح http://localhost:3000
-
-## GitHub
-أنشئ Repository جديدًا، ثم نفّذ من داخل مجلد المشروع:
+## Run locally
 ```bash
-git init
-git add .
-git commit -m "Initial DHARIBAK AI website"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/dharibak-ai.git
-git push -u origin main
+npm install
+cp .env.example .env.local
+npm run dev
 ```
-استبدل YOUR-USERNAME باسم حسابك ورابط المستودع الصحيح.
+Open http://localhost:3000.
 
-## Vercel
-1. سجّل الدخول إلى Vercel باستخدام GitHub.
-2. اختر Add New ثم Project.
-3. استورد مستودع `dharibak-ai`.
-4. اترك إعدادات Next.js الافتراضية واضغط Deploy.
-5. سيظهر رابط الموقع بعد اكتمال النشر، وكل تحديث إلى main سيُنشر تلقائيًا.
+## Configure Google sign-in
+1. Create a Supabase project at https://supabase.com.
+2. In Supabase Dashboard, open Authentication → Providers → Google and enable Google.
+3. Create OAuth credentials in Google Cloud Console. Add the Google redirect URI shown by Supabase to the OAuth client's Authorized redirect URIs.
+4. In Supabase Authentication → URL Configuration, set the Site URL to your deployed Vercel URL and add these Redirect URLs:
+   - `http://localhost:3000/auth/callback`
+   - `https://YOUR-VERCEL-DOMAIN/auth/callback`
+5. Copy the Supabase Project URL and anon/publishable key into `.env.local` using the names in `.env.example`.
+6. Add the same two environment variables in Vercel → Project → Settings → Environment Variables, then redeploy.
 
-## حدود النسخة
-هذه واجهة MVP تجريبية. نموذج الأسئلة لا يقرر الأهلية القانونية ولا يطبق قانون 6/2025. لوحة المؤشرات ورسومها توضيحية وليست بيانات فعلية. قبل الاستخدام الحقيقي يجب ربط Supabase وn8n ومحرك قواعد حتمي موثق ومراجع قانونيًا.
+The app includes a Google sign-in button and callback route. OAuth will not work until the external Supabase and Google configuration is completed. The public anon/publishable key is intended for client use; never expose a Supabase service-role key in frontend code.
 
-لا تضف مفاتيح سرية إلى GitHub أو إلى كود الواجهة. أضف متغيرات البيئة من إعدادات Vercel عند ربط الخدمات.
+## Notes
+- The language switcher changes all current homepage and demo-assessment text between Arabic (RTL) and English (LTR), and remembers the choice in the browser.
+- The demo assessment is still illustrative only. It is not connected to approved legal eligibility rules or a live legal source database.
+- The government dashboard is illustrative and contains no real analytics.
+- Sign-in currently establishes an authenticated session; protected account-specific data pages and database tables are a later integration step.
