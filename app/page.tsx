@@ -1,44 +1,60 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createClient, User } from "@supabase/supabase-js";
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpLeft,
   BadgeCheck,
   BookOpenCheck,
-  Building2,
   ChartNoAxesCombined,
   CheckCircle2,
   FileCheck2,
   FileText,
   Fingerprint,
+  Globe,
   Landmark,
+  LogOut,
   Menu,
   ShieldCheck,
   Sparkles,
+  UserCircle2,
   Wallet,
   X,
 } from "lucide-react";
 
-const features = [
-  [
-    BookOpenCheck,
-    "اكتشاف التيسيرات",
-    "تعرّف على التيسيرات المرتبطة بنوع نشاطك.",
-  ],
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const supabase =
+  supabaseUrl && supabaseAnonKey
+    ? createClient(supabaseUrl, supabaseAnonKey)
+    : null;
+
+const featuresAr = [
+  [BookOpenCheck, "اكتشاف التيسيرات", "تعرّف على التيسيرات المرتبطة بنوع نشاطك."],
   [BadgeCheck, "فحص الشروط", "مقارنة إجاباتك بقواعد محددة ومراجعة."],
   [FileText, "مذكرة مسببة", "افهم النتيجة وأسبابها ومصدرها القانوني."],
   [Wallet, "جواز التيسيرات", "تابع ما تم فحصه وما يحتاج إلى استكمال."],
   [FileCheck2, "فحص الجاهزية", "اعرف البيانات والمستندات التي قد تحتاج إليها."],
-  [
-    ChartNoAxesCombined,
-    "ذكاء السياسات",
-    "مؤشرات مجمعة لصانع القرار عن عوائق الوصول.",
-  ],
+  [ChartNoAxesCombined, "ذكاء السياسات", "مؤشرات مجمعة لصانع القرار عن عوائق الوصول."],
+] as const;
+
+const featuresEn = [
+  [BookOpenCheck, "Relief Discovery", "Identify tax reliefs relevant to your business activity."],
+  [BadgeCheck, "Eligibility Check", "Compare your answers against verified legal rules."],
+  [FileText, "Reasoned Memo", "Understand the outcome, rationale, and legal citation."],
+  [Wallet, "Relief Passport", "Track what has been assessed and what needs completion."],
+  [FileCheck2, "Readiness Check", "Know the records and documents you may need."],
+  [ChartNoAxesCombined, "Policy Intelligence", "Aggregated insights for policymakers on access barriers."],
 ] as const;
 
 export default function Home() {
+  const [lang, setLang] = useState<"ar" | "en">("ar");
   const [modal, setModal] = useState(false);
+  const [authModal, setAuthModal] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [user, setUser] = useState<User | null>(null);
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -47,6 +63,43 @@ export default function Home() {
   const [turnover, setTurnover] = useState("");
   const [registered, setRegistered] = useState("");
   const [records, setRecords] = useState("");
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data }) => setUser(data.user ?? null));
+    const { data: listener } = supabase.auth.onAuthStateChange((_e, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const signInWithGoogle = async () => {
+    setAuthError("");
+    if (!supabase) {
+      setAuthError(
+        lang === "ar"
+          ? "لم يتم ربط مفاتيح Supabase بعد في إعدادات Vercel."
+          : "Supabase keys are not configured yet in Vercel."
+      );
+      return;
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) setAuthError(error.message);
+  };
+
+  const signOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setUser(null);
+  };
 
   const start = () => {
     setStep(0);
@@ -59,37 +112,65 @@ export default function Home() {
   };
 
   const next = () => {
-    if (step === 3) {
-      setDone(true);
-    } else {
-      setStep(step + 1);
-    }
+    if (step === 3) setDone(true);
+    else setStep(step + 1);
   };
+
+  const isAr = lang === "ar";
+  const features = isAr ? featuresAr : featuresEn;
+  const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
 
   return (
     <main>
       <header className="topbar">
         <a className="brand" href="#">
-          <span className="mark">◈</span>
+          <img src="/logo.svg" alt="Dharibak AI" />
           <span>
             <b>
-              ضَريبك <em>AI</em>
+              {isAr ? "ضَريبك" : "Dharibak"} <em>AI</em>
             </b>
             <small>Your Tax. Your Clarity.</small>
           </span>
         </a>
-        <button className="menu" onClick={() => setMenu(!menu)}>
-          {menu ? <X /> : <Menu />}
-        </button>
+
         <nav className={menu ? "nav open" : "nav"}>
-          <a href="#how">كيف تعمل المنصة</a>
-          <a href="#features">الخدمات</a>
-          <a href="#government">للجهات الحكومية</a>
-          <a href="#about">عن ضَريبك</a>
+          <a href="#how">{isAr ? "كيف تعمل المنصة" : "How It Works"}</a>
+          <a href="#features">{isAr ? "الخدمات" : "Modules"}</a>
+          <a href="#government">{isAr ? "للجهات الحكومية" : "For Government"}</a>
+          <a href="#about">{isAr ? "عن ضَريبك" : "About"}</a>
         </nav>
-        <button className="btn outline desktop" onClick={start}>
-          ابدأ التقييم <ArrowLeft size={16} />
-        </button>
+
+        <div className="top-actions">
+          <button
+            className="lang"
+            onClick={() => setLang(isAr ? "en" : "ar")}
+            aria-label="Switch language"
+          >
+            <Globe size={15} /> {isAr ? "EN" : "عربي"}
+          </button>
+
+          {user ? (
+            <div className="userbox">
+              <UserCircle2 size={18} />
+              <span>{user.email}</span>
+              <button className="btn outline" onClick={signOut}>
+                <LogOut size={14} /> {isAr ? "خروج" : "Out"}
+              </button>
+            </div>
+          ) : (
+            <button className="btn outline" onClick={() => setAuthModal(true)}>
+              {isAr ? "دخول" : "Sign In"}
+            </button>
+          )}
+
+          <button className="btn primary desktop" onClick={start}>
+            {isAr ? "ابدأ التقييم" : "Start Check"} <ArrowIcon size={16} />
+          </button>
+
+          <button className="menu" onClick={() => setMenu(!menu)}>
+            {menu ? <X /> : <Menu />}
+          </button>
+        </div>
       </header>
 
       <section className="hero">
@@ -99,31 +180,43 @@ export default function Home() {
             <Sparkles size={15} /> TAX RELIEF INTELLIGENCE PLATFORM
           </div>
           <h1>
-            التيسير الضريبي
-            <br />
-            <span>لازم يوصل لصاحبه.</span>
+            {isAr ? (
+              <>
+                التيسير الضريبي
+                <br />
+                <span>لازم يوصل لصاحبه.</span>
+              </>
+            ) : (
+              <>
+                Tax Relief
+                <br />
+                <span>Should Reach Who Deserves It.</span>
+              </>
+            )}
           </h1>
           <p>
-            ضَريبك AI يساعدك تفهم التيسيرات الضريبية ذات الصلة بنشاطك، وتعرف
-            الشروط والمستندات والخطوات التالية — بدليل قانوني واضح.
+            {isAr
+              ? "ضَريبك AI يساعدك تفهم التيسيرات الضريبية ذات الصلة بنشاطك، وتعرف الشروط والمستندات والخطوات التالية — بدليل قانوني واضح."
+              : "Dharibak AI helps you understand tax reliefs relevant to your business, verify eligibility requirements, and prepare required documents with clear legal citations."}
           </p>
           <div className="actions">
             <button className="btn primary" onClick={start}>
-              ابدأ تقييمك الاسترشادي <ArrowLeft size={18} />
+              {isAr ? "ابدأ تقييمك الاسترشادي" : "Start Guided Assessment"}{" "}
+              <ArrowIcon size={18} />
             </button>
             <a className="btn ghost" href="#how">
-              اكتشف كيف تعمل <ArrowUpLeft size={17} />
+              {isAr ? "اكتشف كيف تعمل" : "See How It Works"} <ArrowUpLeft size={17} />
             </a>
           </div>
           <div className="trust">
             <span>
-              <ShieldCheck /> مصادر قانونية موثقة
+              <ShieldCheck /> {isAr ? "مصادر قانونية موثقة" : "Verified Legal Sources"}
             </span>
             <span>
-              <Fingerprint /> خصوصية بالتصميم
+              <Fingerprint /> {isAr ? "خصوصية بالتصميم" : "Privacy by Design"}
             </span>
             <span>
-              <FileCheck2 /> نتائج قابلة للتفسير
+              <FileCheck2 /> {isAr ? "نتائج قابلة للتفسير" : "Explainable Results"}
             </span>
           </div>
         </div>
@@ -132,29 +225,41 @@ export default function Home() {
           <div className="orbit o1" />
           <div className="orbit o2" />
           <div className="mock">
-            <small>● تقييم استرشادي</small>
+            <small>{isAr ? "● تقييم استرشادي" : "● Guided Assessment"}</small>
             <div className="mock-icon">
               <Landmark />
             </div>
-            <h3>التيسير المناسب يبدأ بالفهم</h3>
-            <p>إجاباتك ← شروط محددة ← نتيجة مفسرة</p>
+            <h3>
+              {isAr
+                ? "التيسير المناسب يبدأ بالفهم"
+                : "The Right Relief Starts With Clarity"}
+            </h3>
+            <p>
+              {isAr
+                ? "إجاباتك ← شروط محددة ← نتيجة مفسرة"
+                : "Your inputs → Clear rules → Reasoned result"}
+            </p>
             <div className="progress">
               <i />
             </div>
             <footer>
-              المصدر القانوني <b>قابل للتتبع</b>
+              {isAr ? "المصدر القانوني" : "Legal Source"}{" "}
+              <b>{isAr ? "قابل للتتبع" : "Traceable"}</b>
             </footer>
           </div>
           <div className="float f1">
-            <CheckCircle2 /> نتيجة مفسرة
+            <CheckCircle2 /> {isAr ? "نتيجة مفسرة" : "Explainable Output"}
           </div>
           <div className="float f2">
-            <BookOpenCheck /> سند قانوني
+            <BookOpenCheck /> {isAr ? "سند قانوني" : "Legal Citation"}
           </div>
         </div>
 
         <div className="hero-foot">
-          01 / 04 <i /> من النص القانوني إلى استفادة مفهومة
+          01 / 04 <i />{" "}
+          {isAr
+            ? "من النص القانوني إلى استفادة مفهومة"
+            : "From Legal Text to Actionable Clarity"}
         </div>
       </section>
 
@@ -162,38 +267,41 @@ export default function Home() {
         <div className="heading">
           <label>THE CHALLENGE</label>
           <h2>
-            التيسير موجود…
-            <br />
-            <span>لكن هل الممول قادر يوصل له؟</span>
+            {isAr ? (
+              <>
+                التيسير موجود…
+                <br />
+                <span>لكن هل الممول قادر يوصل له؟</span>
+              </>
+            ) : (
+              <>
+                Relief Exists…
+                <br />
+                <span>Can Taxpayers Actually Reach It?</span>
+              </>
+            )}
           </h2>
           <p>
-            وجود التيسير في القانون لا يعني بالضرورة أن المستفيد يعرفه أو يفهم
-            شروطه أو يستطيع استكمال إجراءاته.
+            {isAr
+              ? "وجود التيسير في القانون لا يعني بالضرورة أن المستفيد يعرفه أو يفهم شروطه أو يستطيع استكمال إجراءاته."
+              : "Having tax relief in legislation does not automatically mean eligible taxpayers know about it, understand its conditions, or complete its procedures."}
           </p>
         </div>
         <div className="four">
-          {[
-            [
-              "01",
-              "فجوة المعرفة",
-              "مش عارف إن فيه تيسير ممكن يستفيد منه.",
-            ],
-            [
-              "02",
-              "فجوة الفهم",
-              "النص القانوني صعب يتحول لخطوات واضحة.",
-            ],
-            [
-              "03",
-              "فجوة المستندات",
-              "مش عارف إيه المطلوب وإيه اللي ناقصه.",
-            ],
-            [
-              "04",
-              "فجوة الإجراء",
-              "مش واضح يبدأ منين أو يتابع إزاي.",
-            ],
-          ].map((x) => (
+          {(isAr
+            ? [
+                ["01", "فجوة المعرفة", "مش عارف إن فيه تيسير ممكن يستفيد منه."],
+                ["02", "فجوة الفهم", "النص القانوني صعب يتحول لخطوات واضحة."],
+                ["03", "فجوة المستندات", "مش عارف إيه المطلوب وإيه اللي ناقصه."],
+                ["04", "فجوة الإجراء", "مش واضح يبدأ منين أو يتابع إزاي."],
+              ]
+            : [
+                ["01", "Awareness Gap", "Unaware that an applicable tax relief exists."],
+                ["02", "Comprehension Gap", "Legal wording is hard to translate into steps."],
+                ["03", "Documentation Gap", "Unclear which records are required or missing."],
+                ["04", "Procedure Gap", "Uncertain where to start or how to follow up."],
+              ]
+          ).map((x) => (
             <article className="problem" key={x[0]}>
               <small>{x[0]}</small>
               <h3>{x[1]}</h3>
@@ -207,20 +315,37 @@ export default function Home() {
         <div className="heading center">
           <label>THE DHARIBAK JOURNEY</label>
           <h2>
-            من السؤال… <span>إلى الفهم والقرار الواعي</span>
+            {isAr ? (
+              <>
+                من السؤال… <span>إلى الفهم والقرار الواعي</span>
+              </>
+            ) : (
+              <>
+                From Question… <span>to Informed Decision</span>
+              </>
+            )}
           </h2>
           <p>
-            رحلة مبسطة تربط بيانات الحالة بالقواعد القانونية المعتمدة، ثم تشرح
-            النتيجة وحدودها.
+            {isAr
+              ? "رحلة مبسطة تربط بيانات الحالة بالقواعد القانونية المعتمدة، ثم تشرح النتيجة وحدودها."
+              : "A structured journey connecting case inputs to verified rules, explaining every outcome and its scope."}
           </p>
         </div>
         <div className="steps">
-          {[
-            ["01", "اكتشف", "حدد نوع نشاطك والتيسير محل الفحص."],
-            ["02", "قيّم", "أجب عن أسئلة مرتبطة بشروط محددة."],
-            ["03", "افهم", "اطلع على نتيجة مفسرة ومصدرها."],
-            ["04", "استكمل", "تعرف على البيانات والمستندات الناقصة."],
-          ].map((x) => (
+          {(isAr
+            ? [
+                ["01", "اكتشف", "حدد نوع نشاطك والتيسير محل الفحص."],
+                ["02", "قيّم", "أجب عن أسئلة مرتبطة بشروط محددة."],
+                ["03", "افهم", "اطلع على نتيجة مفسرة ومصدرها."],
+                ["04", "استكمل", "تعرف على البيانات والمستندات الناقصة."],
+              ]
+            : [
+                ["01", "Discover", "Select your activity type and target relief."],
+                ["02", "Assess", "Answer questions mapped to specific criteria."],
+                ["03", "Understand", "Review a reasoned outcome with citations."],
+                ["04", "Complete", "Identify missing records and next steps."],
+              ]
+          ).map((x) => (
             <div key={x[0]}>
               <b>{x[0]}</b>
               <h3>{x[1]}</h3>
@@ -234,11 +359,20 @@ export default function Home() {
         <div className="heading">
           <label>WHAT WE OFFER</label>
           <h2>
-            ست وحدات، <span>منظومة واحدة</span>
+            {isAr ? (
+              <>
+                ست وحدات، <span>منظومة واحدة</span>
+              </>
+            ) : (
+              <>
+                Six Modules, <span>One System</span>
+              </>
+            )}
           </h2>
           <p>
-            كل وحدة لها وظيفة واضحة، وتعمل ضمن رحلة واحدة للممول ورؤية مجمعة
-            لصانع القرار.
+            {isAr
+              ? "كل وحدة لها وظيفة واضحة، وتعمل ضمن رحلة واحدة للممول ورؤية مجمعة لصانع القرار."
+              : "Each module serves a clear purpose within one taxpayer journey and an aggregated view for policymakers."}
           </p>
         </div>
         <div className="feature-grid">
@@ -259,48 +393,69 @@ export default function Home() {
         <div>
           <label>POLICY INTELLIGENCE</label>
           <h2>
-            مش بس نساعد الممول…
-            <br />
-            <span>نساعد صانع القرار يسمع.</span>
+            {isAr ? (
+              <>
+                مش بس نساعد الممول…
+                <br />
+                <span>نساعد صانع القرار يسمع.</span>
+              </>
+            ) : (
+              <>
+                Not Just Helping Taxpayers…
+                <br />
+                <span>Helping Policymakers Hear Them.</span>
+              </>
+            )}
           </h2>
           <p>
-            من خلال مؤشرات إحصائية مجمعة، يمكن فهم أين يتعثر المستخدمون: هل لا
-            يعرفون التيسير؟ هل لا يفهمون شرطًا؟ هل تنقصهم مستندات؟ أم لا
-            يعرفون الإجراء التالي؟
+            {isAr
+              ? "من خلال مؤشرات إحصائية مجمعة، يمكن فهم أين يتعثر المستخدمون: هل لا يعرفون التيسير؟ هل لا يفهمون شرطًا؟ هل تنقصهم مستندات؟ أم لا يعرفون الإجراء التالي؟"
+              : "Aggregated statistical indicators reveal where users get stuck: lack of awareness, unclear conditions, missing documents, or procedural bottlenecks."}
           </p>
           <ul>
             <li>
-              <CheckCircle2 /> قياس فجوة الوعي بالتيسيرات.
+              <CheckCircle2 />{" "}
+              {isAr ? "قياس فجوة الوعي بالتيسيرات." : "Measure tax relief awareness gaps."}
             </li>
             <li>
-              <CheckCircle2 /> رصد الشروط والمستندات الأكثر تسببًا في التعثر.
+              <CheckCircle2 />{" "}
+              {isAr
+                ? "رصد الشروط والمستندات الأكثر تسببًا في التعثر."
+                : "Identify conditions and documents causing friction."}
             </li>
             <li>
-              <CheckCircle2 /> دعم تطوير الرسائل الإرشادية وتجربة الوصول.
+              <CheckCircle2 />{" "}
+              {isAr
+                ? "دعم تطوير الرسائل الإرشادية وتجربة الوصول."
+                : "Improve guidance messaging and access experience."}
             </li>
           </ul>
         </div>
         <div className="dashboard">
           <div className="dash-title">
-            ● لوحة مؤشرات تجريبية <small>بيانات توضيحية فقط</small>
+            {isAr ? "● لوحة مؤشرات تجريبية" : "● Demo Policy Dashboard"}{" "}
+            <small>{isAr ? "بيانات توضيحية فقط" : "Illustrative only"}</small>
           </div>
           <div className="metrics">
             <div>
-              فجوة الوعي<b>—</b>
-              <small>بانتظار بيانات فعلية</small>
+              {isAr ? "فجوة الوعي" : "Awareness Gap"}
+              <b>—</b>
+              <small>{isAr ? "بانتظار بيانات فعلية" : "Awaiting live data"}</small>
             </div>
             <div>
-              عوائق المستندات<b>—</b>
-              <small>بانتظار بيانات فعلية</small>
+              {isAr ? "عوائق المستندات" : "Document Friction"}
+              <b>—</b>
+              <small>{isAr ? "بانتظار بيانات فعلية" : "Awaiting live data"}</small>
             </div>
             <div>
-              تعثر الإجراءات<b>—</b>
-              <small>بانتظار بيانات فعلية</small>
+              {isAr ? "تعثر الإجراءات" : "Process Drop-off"}
+              <b>—</b>
+              <small>{isAr ? "بانتظار بيانات فعلية" : "Awaiting live data"}</small>
             </div>
           </div>
           <div className="bars-title">
-            أنواع العوائق الأكثر تكرارًا{" "}
-            <small>رسم توضيحي بلا بيانات حقيقية</small>
+            {isAr ? "أنواع العوائق الأكثر تكرارًا" : "Most Frequent Access Barriers"}
+            <small>{isAr ? "رسم توضيحي بلا بيانات حقيقية" : "Placeholder visualization"}</small>
           </div>
           <div className="bars">
             {[38, 64, 48, 82, 55, 32].map((n, i) => (
@@ -308,8 +463,10 @@ export default function Home() {
             ))}
           </div>
           <p className="privacy">
-            <ShieldCheck /> لا تُعرض بيانات الأفراد؛ المؤشرات مجمعة مع ضوابط
-            للخصوصية.
+            <ShieldCheck />{" "}
+            {isAr
+              ? "لا تُعرض بيانات الأفراد؛ المؤشرات مجمعة مع ضوابط للخصوصية."
+              : "No individual data is exposed; indicators are privacy-preserving aggregates."}
           </p>
         </div>
       </section>
@@ -318,36 +475,37 @@ export default function Home() {
         <div className="heading center">
           <label>BUILT ON TRUST</label>
           <h2>
-            الذكاء الاصطناعي <span>مش هو اللي بيحكم.</span>
+            {isAr ? (
+              <>
+                الذكاء الاصطناعي <span>مش هو اللي بيحكم.</span>
+              </>
+            ) : (
+              <>
+                AI <span>Does Not Make the Ruling.</span>
+              </>
+            )}
           </h2>
           <p>
-            الاستحقاق يُفحص من خلال قواعد قانونية محددة ومراجعة. دور الذكاء
-            الاصطناعي هو تبسيط الشرح، لا اختراع حكم أو سند.
+            {isAr
+              ? "الاستحقاق يُفحص من خلال قواعد قانونية محددة ومراجعة. دور الذكاء الاصطناعي هو تبسيط الشرح، لا اختراع حكم أو سند."
+              : "Eligibility is evaluated through deterministic, reviewed legal rules. AI simplifies explanations—it never invents legal rulings or citations."}
           </p>
         </div>
         <div className="four principles">
-          {[
-            [
-              BookOpenCheck,
-              "مصادر موثقة",
-              "نصوص رسمية وقرارات مع تواريخ السريان والإصدارات.",
-            ],
-            [
-              BadgeCheck,
-              "قواعد قابلة للاختبار",
-              "شروط واستثناءات واضحة ومراجعة بشرية.",
-            ],
-            [
-              Sparkles,
-              "لا تخمين",
-              "عند نقص البيانات أو المصدر يمتنع النظام عن نتيجة جازمة.",
-            ],
-            [
-              ShieldCheck,
-              "خصوصية",
-              "تقليل البيانات وعرض المؤشرات بصورة مجمعة.",
-            ],
-          ].map(([Icon, t, d]) => (
+          {(isAr
+            ? [
+                [BookOpenCheck, "مصادر موثقة", "نصوص رسمية وقرارات مع تواريخ السريان والإصدارات."],
+                [BadgeCheck, "قواعد قابلة للاختبار", "شروط واستثناءات واضحة ومراجعة بشرية."],
+                [Sparkles, "لا تخمين", "عند نقص البيانات أو المصدر يمتنع النظام عن نتيجة جازمة."],
+                [ShieldCheck, "خصوصية", "تقليل البيانات وعرض المؤشرات بصورة مجمعة."],
+              ]
+            : [
+                [BookOpenCheck, "Verified Sources", "Official statutes and decrees with effective dates."],
+                [BadgeCheck, "Testable Rules", "Explicit conditions, exceptions, and human review."],
+                [Sparkles, "Zero Guesswork", "Withholds definitive rulings when data or sources are incomplete."],
+                [ShieldCheck, "Privacy First", "Data minimization and aggregated policy metrics."],
+              ]
+          ).map(([Icon, t, d]) => (
             <article key={t as string}>
               <Icon />
               <h3>{t}</h3>
@@ -360,29 +518,74 @@ export default function Home() {
       <section className="cta">
         <label>YOUR TAX. YOUR CLARITY.</label>
         <h2>
-          خلّي التيسير يوصل
-          <br />
-          لصاحبه.
+          {isAr ? (
+            <>
+              خلّي التيسير يوصل
+              <br />
+              لصاحبه.
+            </>
+          ) : (
+            <>
+              Let Tax Relief Reach
+              <br />
+              Its Rightful Beneficiary.
+            </>
+          )}
         </h2>
         <p>
-          ابدأ بتقييم استرشادي تجريبي، واكتشف كيف يمكن تحويل النص الضريبي إلى
-          فهم أوضح.
+          {isAr
+            ? "ابدأ بتقييم استرشادي تجريبي، واكتشف كيف يمكن تحويل النص الضريبي إلى فهم أوضح."
+            : "Start a guided pilot assessment and see how tax legislation becomes clear, actionable steps."}
         </p>
         <button className="btn primary" onClick={start}>
-          ابدأ التقييم <ArrowLeft />
+          {isAr ? "ابدأ التقييم" : "Start Assessment"} <ArrowIcon />
         </button>
         <div>
-          ضَريبك بيوصّل التيسير لصاحبه بدليل، وبيوصّل صوت الممول للجهة.
+          {isAr
+            ? "ضَريبك بيوصّل التيسير لصاحبه بدليل، وبيوصّل صوت الممول للجهة."
+            : "Dharibak connects taxpayers to evidence-backed relief, and policymakers to real friction insights."}
         </div>
       </section>
 
       <footer className="footer">
         <b>
-          ضَريبك <em>AI</em>
+          {isAr ? "ضَريبك" : "Dharibak"} <em>AI</em>
         </b>
-        <span>© 2026 DHARIBAK AI · نسخة تجريبية أولية</span>
-        <a href="#">العودة للأعلى ↑</a>
+        <span>© 2026 DHARIBAK AI · {isAr ? "نسخة تجريبية أولية" : "Early Pilot Version"}</span>
+        <a href="#">{isAr ? "العودة للأعلى ↑" : "Back to top ↑"}</a>
       </footer>
+
+      {authModal && (
+        <div
+          className="backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setAuthModal(false);
+          }}
+        >
+          <div className="modal auth-modal">
+            <button className="close" onClick={() => setAuthModal(false)}>
+              <X />
+            </button>
+            <img src="/logo.svg" alt="Dharibak AI" className="auth-logo" />
+            <label>{isAr ? "تسجيل الدخول إلى ضَريبك AI" : "Sign in to Dharibak AI"}</label>
+            <p>
+              {isAr
+                ? "سجّل الدخول بحساب Google لحفظ تقييماتك الاسترشادية ومتابعة جواز التيسيرات."
+                : "Sign in with Google to save your guided assessments and track your Relief Passport."}
+            </p>
+            {authError && <div className="notice error">{authError}</div>}
+            <button className="btn full google-btn" onClick={signInWithGoogle}>
+              <span className="google-g">G</span>
+              {isAr ? "المتابعة باستخدام Google" : "Continue with Google"}
+            </button>
+            <small className="login-note">
+              {isAr
+                ? "نستخدم بيانات الحساب الأساسية فقط للمصادقة."
+                : "We only use basic account details for authentication."}
+            </small>
+          </div>
+        </div>
+      )}
 
       {modal && (
         <div
@@ -397,88 +600,82 @@ export default function Home() {
             </button>
             {!done ? (
               <>
-                <label>تقييم استرشادي تجريبي</label>
+                <label>{isAr ? "تقييم استرشادي تجريبي" : "Guided Pilot Assessment"}</label>
                 <div className="bar">
                   <i style={{ width: ((step + 1) / 4) * 100 + "%" }} />
                 </div>
-                <small>الخطوة {step + 1} من 4</small>
+                <small>
+                  {isAr ? `الخطوة ${step + 1} من 4` : `Step ${step + 1} of 4`}
+                </small>
                 <h2>
                   {
-                    [
-                      "بيانات النشاط",
-                      "طبيعة النشاط",
-                      "حجم الأعمال",
-                      "الالتزام والسجلات",
-                    ][step]
+                    (isAr
+                      ? ["بيانات النشاط", "طبيعة النشاط", "حجم الأعمال", "الالتزام والسجلات"]
+                      : ["Business Profile", "Registration Status", "Annual Turnover", "Compliance & Records"])[step]
                   }
                 </h2>
 
                 {step === 0 && (
                   <>
-                    <label>نوع النشاط</label>
-                    <select
-                      value={activity}
-                      onChange={(e) => setActivity(e.target.value)}
-                    >
-                      <option value="">اختر نوع النشاط</option>
-                      <option>تجاري</option>
-                      <option>صناعي</option>
-                      <option>مهني / استشاري</option>
-                      <option>خدمي</option>
-                      <option>أخرى</option>
+                    <label>{isAr ? "نوع النشاط" : "Activity Type"}</label>
+                    <select value={activity} onChange={(e) => setActivity(e.target.value)}>
+                      <option value="">{isAr ? "اختر نوع النشاط" : "Select activity type"}</option>
+                      <option>{isAr ? "تجاري" : "Commercial"}</option>
+                      <option>{isAr ? "صناعي" : "Industrial"}</option>
+                      <option>{isAr ? "مهني / استشاري" : "Professional / Consulting"}</option>
+                      <option>{isAr ? "خدمي" : "Services"}</option>
+                      <option>{isAr ? "أخرى" : "Other"}</option>
                     </select>
                   </>
                 )}
 
                 {step === 1 && (
                   <>
-                    <label>هل النشاط مسجل ضريبيًا؟</label>
-                    <select
-                      value={registered}
-                      onChange={(e) => setRegistered(e.target.value)}
-                    >
-                      <option value="">اختر إجابة</option>
-                      <option>نعم</option>
-                      <option>لا</option>
-                      <option>غير متأكد</option>
+                    <label>
+                      {isAr ? "هل النشاط مسجل ضريبيًا؟" : "Is the business tax-registered?"}
+                    </label>
+                    <select value={registered} onChange={(e) => setRegistered(e.target.value)}>
+                      <option value="">{isAr ? "اختر إجابة" : "Select an option"}</option>
+                      <option>{isAr ? "نعم" : "Yes"}</option>
+                      <option>{isAr ? "لا" : "No"}</option>
+                      <option>{isAr ? "غير متأكد" : "Not sure"}</option>
                     </select>
                   </>
                 )}
 
                 {step === 2 && (
                   <>
-                    <label>رقم الأعمال السنوي التقريبي</label>
-                    <select
-                      value={turnover}
-                      onChange={(e) => setTurnover(e.target.value)}
-                    >
-                      <option value="">اختر الشريحة</option>
-                      <option>أقل من 500 ألف جنيه</option>
-                      <option>500 ألف إلى 2 مليون</option>
-                      <option>2 إلى 10 ملايين</option>
-                      <option>10 إلى 20 مليونًا</option>
-                      <option>أكثر من 20 مليونًا</option>
-                      <option>لا أعرف</option>
+                    <label>{isAr ? "رقم الأعمال السنوي التقريبي" : "Estimated Annual Turnover"}</label>
+                    <select value={turnover} onChange={(e) => setTurnover(e.target.value)}>
+                      <option value="">{isAr ? "اختر الشريحة" : "Select bracket"}</option>
+                      <option>{isAr ? "أقل من 500 ألف جنيه" : "Under EGP 500K"}</option>
+                      <option>{isAr ? "500 ألف إلى 2 مليون" : "EGP 500K – 2M"}</option>
+                      <option>{isAr ? "2 إلى 10 ملايين" : "EGP 2M – 10M"}</option>
+                      <option>{isAr ? "10 إلى 20 مليونًا" : "EGP 10M – 20M"}</option>
+                      <option>{isAr ? "أكثر من 20 مليونًا" : "Over EGP 20M"}</option>
+                      <option>{isAr ? "لا أعرف" : "Unknown"}</option>
                     </select>
                   </>
                 )}
 
                 {step === 3 && (
                   <>
-                    <label>هل تحتفظ بسجلات ومستندات النشاط؟</label>
-                    <select
-                      value={records}
-                      onChange={(e) => setRecords(e.target.value)}
-                    >
-                      <option value="">اختر إجابة</option>
-                      <option>نعم، بانتظام</option>
-                      <option>بعض السجلات فقط</option>
-                      <option>لا</option>
-                      <option>غير متأكد</option>
+                    <label>
+                      {isAr
+                        ? "هل تحتفظ بسجلات ومستندات النشاط؟"
+                        : "Do you maintain business records?"}
+                    </label>
+                    <select value={records} onChange={(e) => setRecords(e.target.value)}>
+                      <option value="">{isAr ? "اختر إجابة" : "Select an option"}</option>
+                      <option>{isAr ? "نعم، بانتظام" : "Yes, regularly"}</option>
+                      <option>{isAr ? "بعض السجلات فقط" : "Partial records only"}</option>
+                      <option>{isAr ? "لا" : "No"}</option>
+                      <option>{isAr ? "غير متأكد" : "Not sure"}</option>
                     </select>
                     <p className="notice">
-                      لا نطلب في هذه النسخة اسمك أو رقمك الضريبي أو بيانات
-                      تعريفية.
+                      {isAr
+                        ? "لا نطلب في هذه النسخة اسمك أو رقمك الضريبي أو بيانات تعريفية."
+                        : "This pilot version does not request your name, tax ID, or personal identifiers."}
                     </p>
                   </>
                 )}
@@ -488,10 +685,17 @@ export default function Home() {
                     className="btn outline"
                     onClick={() => (step === 0 ? setModal(false) : setStep(step - 1))}
                   >
-                    السابق
+                    {isAr ? "السابق" : "Back"}
                   </button>
                   <button className="btn primary" onClick={next}>
-                    {step === 3 ? "عرض حالة الطلب" : "التالي"} <ArrowLeft />
+                    {step === 3
+                      ? isAr
+                        ? "عرض حالة الطلب"
+                        : "View Summary"
+                      : isAr
+                      ? "التالي"
+                      : "Next"}{" "}
+                    <ArrowIcon />
                   </button>
                 </div>
               </>
@@ -500,21 +704,24 @@ export default function Home() {
                 <div className="result-icon">
                   <FileCheck2 />
                 </div>
-                <label>ملخص الطلب التجريبي</label>
-                <h2>يلزم استكمال التحقق من القواعد المعتمدة</h2>
+                <label>{isAr ? "ملخص الطلب التجريبي" : "Pilot Request Summary"}</label>
+                <h2>
+                  {isAr
+                    ? "يلزم استكمال التحقق من القواعد المعتمدة"
+                    : "Verified Legal Rule Check Required"}
+                </h2>
                 <p>
-                  تم استلام إجاباتك. هذه النسخة لا تطبق بعد قواعد قانونية
-                  معتمدة، لذلك لا تصدر حكمًا بالأهلية أو عدمها.
+                  {isAr
+                    ? "تم استلام إجاباتك. هذه النسخة لا تطبق بعد قواعد قانونية معتمدة، لذلك لا تصدر حكمًا بالأهلية أو عدمها."
+                    : "Your responses have been recorded. This pilot interface does not yet apply binding legal rules and does not issue eligibility rulings."}
                 </p>
                 <div className="notice">
-                  تنبيه: هذه واجهة أولية للعرض فقط. لم يتم ربطها بمحرك تقييم
-                  فعلي أو مصادر قانونية معتمدة. لا تعتمد عليها لاتخاذ قرار ضريبي.
+                  {isAr
+                    ? "تنبيه: هذه واجهة أولية للعرض فقط. لم يتم ربطها بمحرك تقييم فعلي أو مصادر قانونية معتمدة. لا تعتمد عليها لاتخاذ قرار ضريبي."
+                    : "Notice: This is an early preview interface not yet connected to a live legal evaluation engine. Do not rely on it for tax decisions."}
                 </div>
-                <button
-                  className="btn primary full"
-                  onClick={() => setModal(false)}
-                >
-                  إغلاق
+                <button className="btn primary full" onClick={() => setModal(false)}>
+                  {isAr ? "إغلاق" : "Close"}
                 </button>
               </>
             )}
