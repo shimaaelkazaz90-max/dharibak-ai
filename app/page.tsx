@@ -10,12 +10,16 @@ import {
   BookOpenCheck,
   ChartNoAxesCombined,
   CheckCircle2,
+  Eye,
+  EyeOff,
   FileCheck2,
   FileText,
   Fingerprint,
   Globe,
   Landmark,
+  Lock,
   LogOut,
+  Mail,
   Menu,
   ShieldCheck,
   Sparkles,
@@ -50,10 +54,17 @@ const featuresEn = [
 ] as const;
 
 export default function Home() {
-  const [lang, setLang] = useState<"ar" | "en">("ar");
+  const [lang, setLang] = useState<"ar" | "en">("en");
   const [modal, setModal] = useState(false);
   const [authModal, setAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
   const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
@@ -80,6 +91,7 @@ export default function Home() {
 
   const signInWithGoogle = async () => {
     setAuthError("");
+    setAuthMessage("");
     if (!supabase) {
       setAuthError(
         lang === "ar"
@@ -88,11 +100,102 @@ export default function Home() {
       );
       return;
     }
+    setAuthLoading(true);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
+    setAuthLoading(false);
     if (error) setAuthError(error.message);
+  };
+
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthMessage("");
+
+    if (!email.trim() || !password.trim()) {
+      setAuthError(
+        lang === "ar"
+          ? "يرجى إدخال البريد الإلكتروني وكلمة المرور."
+          : "Please enter both your email address and password."
+      );
+      return;
+    }
+
+    if (!supabase) {
+      setAuthError(
+        lang === "ar"
+          ? "لم يتم ربط مفاتيح Supabase بعد في إعدادات Vercel."
+          : "Supabase keys are not configured yet in Vercel."
+      );
+      return;
+    }
+
+    setAuthLoading(true);
+    if (authMode === "signin") {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      setAuthLoading(false);
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        if (rememberMe) {
+          localStorage.setItem("dharibak_remember_email", email.trim());
+        }
+        setAuthModal(false);
+      }
+    } else {
+      const { error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      setAuthLoading(false);
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setAuthMessage(
+          lang === "ar"
+            ? "تم إرسال رابط تأكيد الحساب إلى بريدك الإلكتروني."
+            : "A confirmation link has been sent to your email address."
+        );
+      }
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setAuthError("");
+    setAuthMessage("");
+    if (!email.trim()) {
+      setAuthError(
+        lang === "ar"
+          ? "اكتب بريدك الإلكتروني أولاً لاستعادة كلمة المرور."
+          : "Enter your email address first to reset your password."
+      );
+      return;
+    }
+    if (!supabase) {
+      setAuthError(
+        lang === "ar"
+          ? "لم يتم ربط مفاتيح Supabase بعد في إعدادات Vercel."
+          : "Supabase keys are not configured yet in Vercel."
+      );
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/auth/callback`,
+    });
+    if (error) setAuthError(error.message);
+    else {
+      setAuthMessage(
+        lang === "ar"
+          ? "تم إرسال تعليمات إعادة تعيين كلمة المرور إلى بريدك."
+          : "Password reset instructions have been sent to your email."
+      );
+    }
   };
 
   const signOut = async () => {
@@ -146,7 +249,7 @@ export default function Home() {
             onClick={() => setLang(isAr ? "en" : "ar")}
             aria-label="Switch language"
           >
-            <Globe size={15} /> {isAr ? "EN" : "عربي"}
+            <Globe size={15} /> {isAr ? "EN" : "العربية"}
           </button>
 
           {user ? (
@@ -158,7 +261,15 @@ export default function Home() {
               </button>
             </div>
           ) : (
-            <button className="btn outline" onClick={() => setAuthModal(true)}>
+            <button
+              className="btn outline"
+              onClick={() => {
+                setAuthMode("signin");
+                setAuthError("");
+                setAuthMessage("");
+                setAuthModal(true);
+              }}
+            >
               {isAr ? "دخول" : "Sign In"}
             </button>
           )}
@@ -566,23 +677,163 @@ export default function Home() {
             <button className="close" onClick={() => setAuthModal(false)}>
               <X />
             </button>
+
+            <div className="lang-switcher-row">
+              <button
+                type="button"
+                className={`lang-pill ${lang === "ar" ? "active" : ""}`}
+                onClick={() => setLang("ar")}
+              >
+                <span>العربية</span>
+                <span className="flag-badge" aria-hidden="true">🇪🇬</span>
+              </button>
+              <button
+                type="button"
+                className={`lang-pill ${lang === "en" ? "active" : ""}`}
+                onClick={() => setLang("en")}
+              >
+                <span>English</span>
+                <span className="flag-badge" aria-hidden="true">🇬🇧</span>
+              </button>
+            </div>
+
             <img src="/logo.svg" alt="Dharibak AI" className="auth-logo" />
-            <label>{isAr ? "تسجيل الدخول إلى ضَريبك AI" : "Sign in to Dharibak AI"}</label>
+
+            <h2>
+              {authMode === "signin"
+                ? isAr
+                  ? "مرحبًا بعودتك"
+                  : "Welcome Back"
+                : isAr
+                ? "إنشاء حساب جديد"
+                : "Create Account"}
+            </h2>
             <p>
               {isAr
-                ? "سجّل الدخول بحساب Google لحفظ تقييماتك الاسترشادية ومتابعة جواز التيسيرات."
-                : "Sign in with Google to save your guided assessments and track your Relief Passport."}
+                ? "سجّل الدخول للمتابعة إلى ضَريبك AI"
+                : "Sign in to continue to Dharibak AI"}
             </p>
+
             {authError && <div className="notice error">{authError}</div>}
-            <button className="btn full google-btn" onClick={signInWithGoogle}>
+            {authMessage && <div className="notice">{authMessage}</div>}
+
+            <button
+              type="button"
+              className="btn full google-btn"
+              onClick={signInWithGoogle}
+              disabled={authLoading}
+            >
               <span className="google-g">G</span>
               {isAr ? "المتابعة باستخدام Google" : "Continue with Google"}
             </button>
-            <small className="login-note">
-              {isAr
-                ? "نستخدم بيانات الحساب الأساسية فقط للمصادقة."
-                : "We only use basic account details for authentication."}
-            </small>
+
+            <div className="auth-divider">
+              <span>{isAr ? "أو" : "or"}</span>
+            </div>
+
+            <form className="auth-form" onSubmit={handleEmailAuth}>
+              <div className="input-box">
+                <Mail size={16} />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={isAr ? "البريد الإلكتروني" : "Email Address"}
+                  autoComplete="email"
+                />
+              </div>
+
+              <div className="input-box">
+                <Lock size={16} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={isAr ? "كلمة المرور" : "Password"}
+                  autoComplete={authMode === "signin" ? "current-password" : "new-password"}
+                />
+                <button
+                  type="button"
+                  className="eye-btn"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              {authMode === "signin" && (
+                <div className="auth-meta-row">
+                  <label className="remember-check">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                    />
+                    <span>{isAr ? "تذكرني" : "Remember me"}</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={handleForgotPassword}
+                  >
+                    {isAr ? "نسيت كلمة المرور؟" : "Forgot password?"}
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="btn full navy-submit-btn"
+                disabled={authLoading}
+              >
+                {authLoading
+                  ? isAr
+                    ? "جاري المعالجة..."
+                    : "Processing..."
+                  : authMode === "signin"
+                  ? isAr
+                    ? "تسجيل الدخول"
+                    : "Sign In"
+                  : isAr
+                  ? "إنشاء حساب"
+                  : "Sign Up"}
+              </button>
+            </form>
+
+            <div className="auth-switch-footer">
+              {authMode === "signin" ? (
+                <>
+                  {isAr ? "ليس لديك حساب؟" : "Don’t have an account?"}{" "}
+                  <button
+                    type="button"
+                    className="link-btn bold"
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setAuthError("");
+                      setAuthMessage("");
+                    }}
+                  >
+                    {isAr ? "إنشاء حساب" : "Sign Up"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {isAr ? "لديك حساب بالفعل؟" : "Already have an account?"}{" "}
+                  <button
+                    type="button"
+                    className="link-btn bold"
+                    onClick={() => {
+                      setAuthMode("signin");
+                      setAuthError("");
+                      setAuthMessage("");
+                    }}
+                  >
+                    {isAr ? "تسجيل الدخول" : "Sign In"}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
